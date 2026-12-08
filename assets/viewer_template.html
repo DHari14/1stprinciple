@@ -1,0 +1,1151 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>1stprinciple — Code Tree</title>
+  <script src="https://cdn.jsdelivr.net/npm/d3@7/dist/d3.min.js"></script>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: #f8fafc;
+      color: #1e293b;
+      height: 100vh;
+      overflow: hidden;
+      display: flex;
+    }
+    .tree-panel {
+      width: 58%;
+      height: 100vh;
+      display: flex;
+      flex-direction: column;
+      background: #ffffff;
+      border-right: 1px solid #e2e8f0;
+    }
+    .tree-header {
+      padding: 10px 16px;
+      border-bottom: 1px solid #e2e8f0;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+    .header-left { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+    .tree-header h1 { font-size: 15px; font-weight: 700; color: #0f172a; }
+    .view-tabs {
+      display: inline-flex;
+      background: #f1f5f9;
+      border: 1px solid #cbd5e1;
+      border-radius: 7px;
+      padding: 2px;
+      gap: 2px;
+    }
+    .view-tab {
+      border: none;
+      background: transparent;
+      color: #475569;
+      font-size: 11px;
+      font-weight: 700;
+      padding: 4px 9px;
+      border-radius: 5px;
+      cursor: pointer;
+    }
+    .view-tab.active { background: #0f172a; color: #ffffff; }
+    .header-right { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+    .search-wrap { position: relative; }
+    #node-search {
+      width: 190px;
+      padding: 5px 10px;
+      font-size: 12px;
+      border: 1px solid #cbd5e1;
+      border-radius: 6px;
+      outline: none;
+      background: #f8fafc;
+      color: #0f172a;
+    }
+    #node-search:focus { border-color: #3182ce; background: #ffffff; }
+    #search-results {
+      display: none;
+      position: absolute;
+      top: calc(100% + 4px);
+      right: 0;
+      width: 300px;
+      max-height: 280px;
+      overflow-y: auto;
+      background: #ffffff;
+      border: 1px solid #cbd5e1;
+      border-radius: 8px;
+      box-shadow: 0 10px 24px rgba(15, 23, 42, 0.14);
+      z-index: 30;
+    }
+    .search-item {
+      width: 100%;
+      text-align: left;
+      padding: 8px 10px;
+      border: none;
+      border-bottom: 1px solid #f1f5f9;
+      background: #ffffff;
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+    .search-item:hover { background: #f8fafc; }
+    .legend { display: flex; gap: 8px; font-size: 11px; font-weight: 600; color: #475569; }
+    .legend span { display: inline-flex; align-items: center; gap: 4px; }
+    .dot { width: 8px; height: 8px; border-radius: 50%; display: inline-block; }
+    #canvas-wrap { flex: 1; position: relative; min-height: 0; background: #f8fafc; }
+    .view-pane { position: absolute; inset: 0; width: 100%; height: 100%; }
+    .story-panel {
+      width: 42%;
+      height: 100vh;
+      overflow-y: auto;
+      padding: 18px 22px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+      background: #f8fafc;
+    }
+    .controls-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
+    .controls { display: flex; flex-wrap: wrap; gap: 6px; }
+    .btn {
+      padding: 6px 11px;
+      border-radius: 6px;
+      border: 1px solid #cbd5e1;
+      background: #ffffff;
+      color: #334155;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+    .btn:hover { background: #f1f5f9; }
+    .btn.active { background: #10b981; border-color: #10b981; color: #ffffff; }
+    .mastery-summary { display: flex; gap: 4px; }
+    .m-chip {
+      border: 1px solid #cbd5e1;
+      background: #ffffff;
+      border-radius: 999px;
+      padding: 3px 8px;
+      font-size: 11px;
+      font-weight: 700;
+      color: #334155;
+      cursor: pointer;
+    }
+    .m-chip:hover { background: #f1f5f9; }
+    .card {
+      background: #ffffff;
+      border: 1px solid #e2e8f0;
+      border-radius: 10px;
+      padding: 16px 18px;
+      box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
+    }
+    .breadcrumbs {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 4px;
+      margin-bottom: 10px;
+      font-size: 11px;
+      color: #64748b;
+    }
+    .crumb-btn {
+      border: none;
+      background: #f1f5f9;
+      color: #334155;
+      font-size: 11px;
+      font-weight: 600;
+      padding: 2px 7px;
+      border-radius: 5px;
+      cursor: pointer;
+      max-width: 170px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .crumb-btn:hover { background: #e2e8f0; }
+    .card-meta-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; margin-bottom: 8px; }
+    .level-badge {
+      display: inline-block;
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      padding: 2px 8px;
+      border-radius: 999px;
+      color: #ffffff;
+    }
+    .mastery-bar { display: inline-flex; gap: 4px; }
+    .mastery-btn {
+      border: 1px solid #cbd5e1;
+      background: #ffffff;
+      border-radius: 999px;
+      padding: 2px 8px;
+      font-size: 11px;
+      font-weight: 600;
+      color: #475569;
+      cursor: pointer;
+    }
+    .mastery-btn.selected { border-color: #0f172a; background: #0f172a; color: #ffffff; }
+    .node-title { font-size: 18px; font-weight: 700; color: #0f172a; margin-bottom: 8px; }
+    .node-desc { font-size: 14px; line-height: 1.6; color: #334155; }
+    .section-label {
+      font-size: 12px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: #64748b;
+      margin-bottom: 8px;
+    }
+    .walkthrough { font-size: 13px; line-height: 1.65; color: #334155; white-space: pre-wrap; }
+    .code-box {
+      background: #0f172a;
+      color: #e2e8f0;
+      border-radius: 10px;
+      padding: 14px 16px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 12.5px;
+      line-height: 1.55;
+      overflow-x: auto;
+      max-height: 380px;
+      overflow-y: auto;
+      white-space: pre;
+    }
+    .file-pill {
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 11.5px;
+      color: #94a3b8;
+      margin-bottom: 8px;
+    }
+  </style>
+</head>
+
+<body>
+  <div class="tree-panel">
+    <div class="tree-header">
+      <div class="header-left">
+        <h1 id="project-heading">1stprinciple</h1>
+        <div class="view-tabs">
+          <button class="view-tab active" data-view="tree">Tree</button>
+          <button class="view-tab" data-view="map2d">2D Map</button>
+        </div>
+      </div>
+      <div class="header-right">
+        <div class="search-wrap">
+          <input id="node-search" type="search" placeholder="Search node or symbol..." autocomplete="off" />
+          <div id="search-results"></div>
+        </div>
+        <div class="legend">
+          <span><i class="dot" style="background:#3182ce"></i>NEED</span>
+          <span><i class="dot" style="background:#10b981"></i>HOW</span>
+          <span><i class="dot" style="background:#d97706"></i>STEP</span>
+          <span><i class="dot" style="background:#7c3aed"></i>CODE</span>
+        </div>
+      </div>
+    </div>
+    <div id="canvas-wrap">
+      <div id="map-controls" style="display:none;position:absolute;top:12px;right:12px;z-index:20;gap:6px;">
+        <button id="map-toggle-all" class="btn" type="button">Show Full Graph</button>
+        <button id="map-reset" class="btn" type="button">Collapse</button>
+      </div>
+      <div id="echarts-tree" class="view-pane"></div>
+      <div id="map2d-canvas" class="view-pane" style="display:none;"></div>
+    </div>
+  </div>
+
+  <div class="story-panel">
+    <div class="controls-row">
+      <div class="controls">
+        <button class="btn" data-level="all">All Levels</button>
+        <button class="btn active" data-level="NEED">Needs Only</button>
+        <button class="btn" data-level="HOW">How Only</button>
+        <button class="btn" data-level="STEP">Steps Only</button>
+        <button class="btn" data-level="CODE">Code Only</button>
+      </div>
+      <div class="mastery-summary" id="mastery-summary">
+        <button class="m-chip" data-mastery="weak" title="Review weak branches">🔴 0</button>
+        <button class="m-chip" data-mastery="practice" title="Review practice branches">🟡 0</button>
+        <button class="m-chip" data-mastery="mastered" title="Review mastered branches">🟢 0</button>
+      </div>
+    </div>
+
+    <div class="card" id="explanation-card">
+      <div class="breadcrumbs" id="breadcrumb-bar" style="display:none;"></div>
+      <div class="card-meta-row">
+        <div style="display:flex;align-items:center;gap:8px;">
+          <span class="level-badge" id="node-badge" style="background:#3182ce;">PROJECT</span>
+          <span id="node-loc" style="font-size:11px;font-weight:700;color:#475569;background:#f1f5f9;padding:2px 8px;border-radius:999px;">0 lines</span>
+        </div>
+        <div class="mastery-bar" id="node-mastery-bar" style="display:none;">
+          <button class="mastery-btn" data-status="weak">🔴 Weak</button>
+          <button class="mastery-btn" data-status="practice">🟡 Practice</button>
+          <button class="mastery-btn" data-status="mastered">🟢 Mastered</button>
+        </div>
+      </div>
+      <div class="node-title" id="node-title">Select a node</div>
+      <div class="node-desc" id="node-desc">Click any node on the left to see its plain-English explanation,
+        walkthrough, and source code.</div>
+    </div>
+
+    <div class="card" id="children-card" style="display:none;">
+      <div class="section-label" id="children-label">What's Inside</div>
+      <div id="children-list" style="display:flex;flex-direction:column;gap:8px;"></div>
+    </div>
+
+    <div class="card" id="walkthrough-card" style="display:none;">
+      <div class="section-label">Line-by-Line Walkthrough</div>
+      <div class="walkthrough" id="node-walkthrough"></div>
+    </div>
+
+    <div class="card" id="code-card" style="padding: 14px 16px; display:none;">
+      <div class="section-label">Source Code</div>
+      <div class="file-pill" id="code-file"></div>
+      <pre class="code-box" id="code-box">// Select a CODE node to view its source</pre>
+      <div id="line-breakdown" style="margin-top: 14px;"></div>
+    </div>
+  </div>
+
+  <script>
+    const CONFIG = {
+      treeData: __TREE_DATA__
+    };
+
+    document.addEventListener('DOMContentLoaded', function () {
+      const treeData = CONFIG.treeData;
+      if (!treeData || !treeData.nodes || treeData.nodes.length === 0) return;
+
+      document.getElementById('project-heading').textContent = treeData.project_title || 'Project Code Tree';
+
+      const levelColors = {
+        PROJECT: '#0f172a',
+        NEED: '#3182ce',
+        HOW: '#10b981',
+        STEP: '#d97706',
+        CODE: '#7c3aed'
+      };
+      const masteryEmoji = { weak: '🔴', practice: '🟡', mastered: '🟢' };
+      const masteryStorageKey = 'fpt-mastery:' + (treeData.project_title || 'default');
+      let masteryState = {};
+      try {
+        masteryState = JSON.parse(localStorage.getItem(masteryStorageKey) || '{}') || {};
+      } catch (_) {
+        masteryState = {};
+      }
+      function saveMastery() {
+        try { localStorage.setItem(masteryStorageKey, JSON.stringify(masteryState)); } catch (_) {}
+      }
+
+      const rawRoot = {
+        id: 'project-root',
+        title: treeData.project_title || 'Project',
+        level: 'PROJECT',
+        plain_explanation: treeData.big_picture || '',
+        children: treeData.nodes
+      };
+
+      function computeLoc(node) {
+        if (node.extracted_code) {
+          node.loc = node.extracted_code.split('\n').length;
+        } else {
+          node.loc = (node.children || []).reduce((sum, c) => sum + computeLoc(c), 0);
+        }
+        return node.loc;
+      }
+      computeLoc(rawRoot);
+
+      const container = document.getElementById('echarts-tree');
+      const map2dEl = document.getElementById('map2d-canvas');
+
+      const cardW = 200;
+      const cardH = 84;
+      let idSeq = 0;
+      const nodeByUid = new Map();
+      const allHNodes = [];
+
+      const root = d3.hierarchy(rawRoot, d => d.children);
+      root.each(d => {
+        d.uid = d.data.id || ('n-' + (++idSeq));
+        d.data._uid = d.uid;
+        d._allChildren = d.children || null;
+        nodeByUid.set(d.uid, d);
+        allHNodes.push(d);
+      });
+
+      const treeLayout = d3.tree().nodeSize([cardW + 28, cardH + 68]);
+
+      const svg = d3.select(container)
+        .append('svg')
+        .attr('width', '100%')
+        .attr('height', '100%')
+        .style('cursor', 'grab');
+
+      const gZoom = svg.append('g');
+      const gLinks = gZoom.append('g');
+      const gNodes = gZoom.append('g');
+
+      const zoom = d3.zoom()
+        .scaleExtent([0.1, 2.5])
+        .on('zoom', event => gZoom.attr('transform', event.transform));
+
+      svg.call(zoom);
+
+      const resetBtn = document.createElement('button');
+      resetBtn.textContent = 'Reset View';
+      resetBtn.style.cssText = 'position:absolute;top:12px;right:12px;z-index:10;padding:6px 10px;font-size:11.5px;font-weight:600;border:1px solid #cbd5e1;border-radius:6px;background:#fff;color:#334155;cursor:pointer;box-shadow:0 1px 3px rgba(0,0,0,0.08);';
+      resetBtn.addEventListener('click', () => centerView());
+      container.appendChild(resetBtn);
+
+      function centerView() {
+        const w = container.clientWidth || 700;
+        const h = container.clientHeight || 600;
+        const nodes = root.descendants();
+        if (!nodes.length) return;
+        const minX = d3.min(nodes, d => d.x) - cardW / 2 - 24;
+        const maxX = d3.max(nodes, d => d.x) + cardW / 2 + 24;
+        const minY = d3.min(nodes, d => d.y) - cardH / 2 - 24;
+        const maxY = d3.max(nodes, d => d.y) + cardH / 2 + 24;
+        const treeW = Math.max(1, maxX - minX);
+        const treeH = Math.max(1, maxY - minY);
+        const scale = Math.max(0.18, Math.min(0.95, w / treeW, h / treeH));
+        const tx = w / 2 - ((minX + maxX) / 2) * scale;
+        const ty = Math.max(36, (h - treeH * scale) / 2) - minY * scale;
+        svg.transition().duration(350).call(
+          zoom.transform,
+          d3.zoomIdentity.translate(tx, ty).scale(scale)
+        );
+      }
+
+      const linkGen = d3.linkVertical().x(d => d.x).y(d => d.y);
+      let activeUid = root.uid;
+      let currentData = rawRoot;
+      let currentView = 'tree';
+      let mapShowAll = false;
+      const mapExpanded = new Set([root.uid]);
+      let map2dBuilt = false;
+      let sim2d = null;
+      let gLinks2d = null;
+      let gNodes2d = null;
+      const nodeState2d = new Map();
+
+      function syncMapControls() {
+        const box = document.getElementById('map-controls');
+        box.style.display = currentView === 'tree' ? 'none' : 'flex';
+        document.getElementById('map-toggle-all').textContent = mapShowAll ? 'Click-to-Expand Only' : 'Show Full Graph';
+      }
+
+      function collapseSubtree(hNode) {
+        mapExpanded.delete(hNode.uid);
+        (hNode._allChildren || []).forEach(c => collapseSubtree(c));
+      }
+
+      function applyDepth(depth) {
+        root.each(d => {
+          if (d._allChildren) {
+            d.children = d.depth < depth ? d._allChildren : null;
+          }
+        });
+      }
+
+      const esc = s => String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+
+      function refreshMasteryUI() {
+        const counts = { weak: 0, practice: 0, mastered: 0 };
+        allHNodes.forEach(n => {
+          if (n.data.level !== 'PROJECT') {
+            const st = masteryState[n.uid];
+            if (counts[st] !== undefined) counts[st]++;
+          }
+        });
+        document.querySelectorAll('#mastery-summary .m-chip').forEach(btn => {
+          const st = btn.dataset.mastery;
+          btn.textContent = `${masteryEmoji[st]} ${counts[st]}`;
+        });
+        gNodes.selectAll('.mastery-dot').text(d => masteryEmoji[masteryState[d.uid]] || '');
+        if (currentData && currentData._uid) {
+          const curStatus = masteryState[currentData._uid] || '';
+          document.querySelectorAll('#node-mastery-bar .mastery-btn').forEach(b => {
+            b.classList.toggle('selected', b.dataset.status === curStatus);
+          });
+        }
+      }
+
+      function highlightActiveNodes() {
+        gNodes.selectAll('.node-card')
+          .style('border-color', n => n.uid === activeUid ? '#3182ce' : '#cbd5e1')
+          .style('box-shadow', n => n.uid === activeUid ? '0 0 0 3px rgba(49,130,206,0.22)' : '0 2px 8px rgba(15,23,42,0.07)');
+        if (map2dBuilt) {
+          d3.select(map2dEl).selectAll('circle.map-node')
+            .attr('stroke', d => d.uid === activeUid ? '#0f172a' : '#ffffff')
+            .attr('stroke-width', d => d.uid === activeUid ? 3.5 : 1.5);
+        }
+      }
+
+      function selectNodeByUid(uid, expandTree = true) {
+        const hNode = nodeByUid.get(uid);
+        if (!hNode) return;
+        if (expandTree) {
+          hNode.ancestors().forEach(a => {
+            if (a._allChildren) a.children = a._allChildren;
+            mapExpanded.add(a.uid);
+          });
+          update(root, true);
+        }
+        activeUid = hNode.uid;
+        highlightActiveNodes();
+        updateStoryPanel(hNode.data);
+        if (currentView === 'tree') {
+          const w = container.clientWidth || 700;
+          const h = container.clientHeight || 600;
+          const t = d3.zoomTransform(svg.node());
+          svg.transition().duration(320).call(
+            zoom.transform,
+            d3.zoomIdentity.translate(w / 2 - hNode.x * t.k, h / 2 - hNode.y * t.k).scale(t.k)
+          );
+        } else if (currentView === 'map2d') {
+          refreshMap2D(uid);
+        }
+      }
+
+      function update(source, resetPositions = false) {
+        if (resetPositions) {
+          treeLayout(root);
+        } else if (source === root && root.x === undefined) {
+          treeLayout(root);
+        }
+        const nodes = root.descendants();
+        const links = root.links();
+        const dur = 380;
+
+        const link = gLinks.selectAll('path.tree-link')
+          .data(links, d => d.target.uid);
+
+        const linkEnter = link.enter()
+          .append('path')
+          .attr('class', 'tree-link')
+          .attr('fill', 'none')
+          .attr('stroke', '#cbd5e1')
+          .attr('stroke-width', 2)
+          .attr('d', () => {
+            const o = { x: source.x0 ?? source.x ?? 0, y: source.y0 ?? source.y ?? 0 };
+            return linkGen({ source: o, target: o });
+          });
+
+        link.merge(linkEnter)
+          .transition().duration(dur).ease(d3.easeCubicOut)
+          .attr('d', linkGen);
+
+        link.exit()
+          .transition().duration(dur).ease(d3.easeCubicIn)
+          .attr('d', () => {
+            const o = { x: source.x ?? 0, y: source.y ?? 0 };
+            return linkGen({ source: o, target: o });
+          })
+          .remove();
+
+        const node = gNodes.selectAll('g.tree-node')
+          .data(nodes, d => d.uid);
+
+        const drag = d3.drag()
+          .on('start', function (event, d) {
+            d._originX = d.x;
+            d._originY = d.y;
+            d._dragStartX = event.x;
+            d._dragStartY = event.y;
+            d._wasDragged = false;
+            d3.select(this).raise();
+          })
+          .on('drag', function (event, d) {
+            d.x += event.dx;
+            d.y += event.dy;
+            d.x0 = d.x;
+            d.y0 = d.y;
+            if (Math.hypot(d.x - d._dragStartX, d.y - d._dragStartY) > 4) {
+              d._wasDragged = true;
+            }
+            d3.select(this).attr('transform', `translate(${d.x},${d.y})`);
+            gLinks.selectAll('path.tree-link')
+              .filter(l => l.source === d || l.target === d)
+              .attr('d', linkGen);
+          })
+          .on('end', function (event, d) {
+            if (d._wasDragged) {
+              d.x = d._originX;
+              d.y = d._originY;
+              d.x0 = d.x;
+              d.y0 = d.y;
+              const spring = d3.easeBackOut.overshoot(1.1);
+              d3.select(this)
+                .transition().duration(380).ease(spring)
+                .attr('transform', `translate(${d.x},${d.y})`);
+              gLinks.selectAll('path.tree-link')
+                .filter(l => l.source === d || l.target === d)
+                .transition().duration(380).ease(spring)
+                .attr('d', linkGen);
+            } else if (!(event.sourceEvent && event.sourceEvent.target.closest('.node-toggle'))) {
+              activeUid = d.uid;
+              if (d._allChildren && !d.children) {
+                d.children = d._allChildren;
+                update(d, true);
+              }
+              updateStoryPanel(d.data);
+              highlightActiveNodes();
+            }
+          });
+
+        const nodeEnter = node.enter()
+          .append('g')
+          .attr('class', 'tree-node')
+          .style('opacity', 0)
+          .attr('transform', () => `translate(${source.x0 ?? source.x ?? 0},${source.y0 ?? source.y ?? 0})`)
+          .call(drag);
+
+        nodeEnter.append('foreignObject')
+          .attr('x', -cardW / 2)
+          .attr('y', -cardH / 2)
+          .attr('width', cardW)
+          .attr('height', cardH)
+          .style('overflow', 'visible')
+          .html(d => {
+            const c = d.data;
+            const color = levelColors[c.level] || '#3182ce';
+            const fileLine = c.file_path ? `<div style="font-size:10.5px;font-weight:600;color:#7c3aed;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${esc(c.file_path)}</div>` : '';
+            const toggleBtn = d._allChildren ? `<span class="node-toggle" style="font-size:11px;font-weight:700;padding:0 6px;border-radius:4px;background:#f1f5f9;color:#334155;border:1px solid #cbd5e1;cursor:pointer;">${d.children ? '−' : '+'}</span>` : '';
+            const mDot = masteryEmoji[masteryState[d.uid]] || '';
+            return `
+              <div class="node-card" title="${esc(c.plain_explanation)}"
+                style="width:100%;height:100%;padding:8px 11px;background:#ffffff;border:1.5px solid #cbd5e1;border-top:3px solid ${color};border-radius:9px;box-shadow:0 2px 8px rgba(15,23,42,0.07);cursor:grab;display:flex;flex-direction:column;justify-content:space-between;box-sizing:border-box;transition:box-shadow 0.15s ease, border-color 0.15s ease;">
+                <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;">
+                  <div style="display:flex;align-items:center;gap:5px;">
+                    <span style="font-size:9.5px;font-weight:700;padding:1px 6px;border-radius:999px;color:#fff;background:${color};">${esc(c.level)}</span>
+                    <span style="font-size:10px;font-weight:600;color:#64748b;">${c.loc || 0}L</span>
+                    <span class="mastery-dot" style="font-size:10px;">${mDot}</span>
+                  </div>
+                  ${toggleBtn}
+                </div>
+                <div style="font-size:12px;font-weight:700;color:#0f172a;line-height:1.25;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;">${esc(c.title)}</div>
+                ${fileLine}
+              </div>
+            `;
+          });
+
+        const nodeUpdate = node.merge(nodeEnter);
+
+        nodeUpdate.select('.node-card')
+          .style('border-color', d => d.uid === activeUid ? '#3182ce' : '#cbd5e1')
+          .style('box-shadow', d => d.uid === activeUid ? '0 0 0 3px rgba(49,130,206,0.22)' : '0 2px 8px rgba(15,23,42,0.07)');
+
+        nodeUpdate.select('.mastery-dot')
+          .text(d => masteryEmoji[masteryState[d.uid]] || '');
+
+        nodeUpdate.select('.node-toggle')
+          .text(d => d.children ? '−' : '+')
+          .on('mousedown pointerdown', event => event.stopPropagation())
+          .on('click', function (event, d) {
+            event.stopPropagation();
+            if (d.children) {
+              d.children = null;
+            } else if (d._allChildren) {
+              d.children = d._allChildren;
+            }
+            update(d, true);
+          });
+
+        nodeUpdate.transition().duration(dur).ease(d3.easeCubicOut)
+          .style('opacity', 1)
+          .attr('transform', d => `translate(${d.x},${d.y})`);
+
+        node.exit()
+          .transition().duration(dur).ease(d3.easeCubicIn)
+          .style('opacity', 0)
+          .attr('transform', () => `translate(${source.x ?? 0},${source.y ?? 0})`)
+          .remove();
+
+        nodes.forEach(d => { d.x0 = d.x; d.y0 = d.y; });
+      }
+
+      function renderTree(maxDepth = 1) {
+        applyDepth(maxDepth);
+        update(root, true);
+        centerView();
+      }
+
+      renderTree(1);
+
+      function buildGraphPayload() {
+        const visibleUids = new Set();
+        if (mapShowAll) {
+          allHNodes.forEach(h => visibleUids.add(h.uid));
+        } else {
+          visibleUids.add(root.uid);
+          allHNodes.forEach(h => {
+            if (mapExpanded.has(h.uid)) {
+              h.ancestors().forEach(a => visibleUids.add(a.uid));
+              (h._allChildren || []).forEach(c => visibleUids.add(c.uid));
+            }
+          });
+        }
+
+        const activeCallLinks = [];
+        (treeData.code_links || []).forEach(l => {
+          if (!nodeByUid.has(l.source) || !nodeByUid.has(l.target)) return;
+          if (mapShowAll || l.source === activeUid || l.target === activeUid) {
+            visibleUids.add(l.source);
+            visibleUids.add(l.target);
+            activeCallLinks.push({ source: l.source, target: l.target, kind: 'call', symbol: l.symbol || '' });
+          }
+        });
+
+        const nodes = allHNodes
+          .filter(h => visibleUids.has(h.uid))
+          .map(h => ({
+            id: h.uid,
+            uid: h.uid,
+            title: h.data.title || '',
+            level: h.data.level || 'CODE',
+            file_path: h.data.file_path || '',
+            symbol_name: h.data.symbol_name || '',
+            loc: h.data.loc || 0,
+            hasChildren: Boolean(h._allChildren && h._allChildren.length),
+            expanded: mapExpanded.has(h.uid),
+            data: h.data
+          }));
+
+        const links = [];
+        allHNodes.forEach(h => {
+          if (h.parent && visibleUids.has(h.parent.uid) && visibleUids.has(h.uid)) {
+            links.push({ source: h.parent.uid, target: h.uid, kind: 'tree' });
+          }
+        });
+        activeCallLinks.forEach(l => links.push(l));
+        return { nodes, links };
+      }
+
+      function handleMapNodeClick(d) {
+        const hNode = nodeByUid.get(d.uid);
+        if (!hNode) return;
+        if (d.uid === activeUid && d.uid !== root.uid && hNode._allChildren && mapExpanded.has(d.uid)) {
+          collapseSubtree(hNode);
+        } else if (hNode._allChildren) {
+          mapExpanded.add(d.uid);
+        }
+        activeUid = d.uid;
+        updateStoryPanel(d.data);
+        if (currentView === 'map2d') refreshMap2D(d.uid);
+      }
+
+      function refreshMap2D(originUid = root.uid) {
+        if (!map2dBuilt) return;
+        const w = map2dEl.clientWidth || 720;
+        const h = map2dEl.clientHeight || 600;
+        const radius = { PROJECT: 14, NEED: 11, HOW: 9, STEP: 7, CODE: 6 };
+        const origin = nodeState2d.get(originUid) || nodeState2d.get(root.uid) || { x: w / 2, y: h / 2 };
+
+        const raw = buildGraphPayload();
+        const nodes = raw.nodes.map(n => {
+          const prev = nodeState2d.get(n.id);
+          if (prev) {
+            Object.assign(prev, n);
+            return prev;
+          }
+          const fresh = Object.assign({}, n, {
+            x: origin.x + (Math.random() - 0.5) * 44,
+            y: origin.y + (Math.random() - 0.5) * 44
+          });
+          nodeState2d.set(n.id, fresh);
+          return fresh;
+        });
+        const byId = new Map(nodes.map(n => [n.id, n]));
+        const links = raw.links.map(l => ({
+          source: byId.get(l.source) || l.source,
+          target: byId.get(l.target) || l.target,
+          kind: l.kind,
+          symbol: l.symbol || ''
+        }));
+
+        const linkKey = d => `${d.kind}:${d.source.id || d.source}->${d.target.id || d.target}`;
+        const linkSel = gLinks2d.selectAll('line')
+          .data(links, linkKey)
+          .join(
+            enter => enter.append('line'),
+            update => update,
+            exit => exit.remove()
+          )
+          .attr('stroke', d => d.kind === 'call' ? '#7c3aed' : '#cbd5e1')
+          .attr('stroke-width', d => d.kind === 'call' ? 1.8 : 1.5)
+          .attr('stroke-dasharray', d => d.kind === 'call' ? '4 3' : null)
+          .attr('stroke-opacity', d => d.kind === 'call' ? 0.85 : 0.85);
+
+        const nodeSel = gNodes2d.selectAll('g.map2d-item')
+          .data(nodes, d => d.uid)
+          .join(
+            enter => {
+              const g = enter.append('g').attr('class', 'map2d-item').style('cursor', 'pointer');
+              g.append('circle').attr('class', 'map-node');
+              g.append('title');
+              g.append('text').attr('class', 'map-label').style('pointer-events', 'none');
+              return g;
+            },
+            update => update,
+            exit => exit.remove()
+          )
+          .on('click', (_, d) => handleMapNodeClick(d));
+
+        nodeSel.select('circle.map-node')
+          .attr('r', d => radius[d.level] || 6)
+          .attr('fill', d => levelColors[d.level] || '#3182ce')
+          .attr('stroke', d => d.uid === activeUid ? '#0f172a' : (d.hasChildren && !d.expanded ? '#94a3b8' : '#ffffff'))
+          .attr('stroke-width', d => d.uid === activeUid ? 3.5 : 1.8);
+
+        nodeSel.select('title').text(d => `[${d.level}] ${d.title}${d.file_path ? ' — ' + d.file_path : ''}${d.hasChildren ? ' (click to expand/collapse)' : ''}`);
+        nodeSel.select('text.map-label')
+          .text(d => (d.level === 'CODE' ? (d.symbol_name || d.title) : d.title.slice(0, 26)) + (d.hasChildren && !d.expanded ? ' +' : ''))
+          .attr('x', d => (radius[d.level] || 6) + 5)
+          .attr('y', 3)
+          .style('font-size', d => d.level === 'NEED' ? '11px' : '9.5px')
+          .style('font-weight', d => d.uid === activeUid || d.level === 'PROJECT' || d.level === 'NEED' ? '700' : '500')
+          .style('fill', '#334155');
+
+        nodeSel.call(d3.drag()
+          .on('start', (e, d) => { if (!e.active) sim2d.alphaTarget(0.3).restart(); d.fx = d.x; d.fy = d.y; })
+          .on('drag', (e, d) => { d.fx = e.x; d.fy = e.y; })
+          .on('end', (e, d) => { if (!e.active) sim2d.alphaTarget(0); d.fx = null; d.fy = null; }));
+
+        sim2d.nodes(nodes);
+        sim2d.force('link').links(links);
+        sim2d.on('tick', () => {
+          linkSel.attr('x1', d => d.source.x).attr('y1', d => d.source.y)
+            .attr('x2', d => d.target.x).attr('y2', d => d.target.y);
+          nodeSel.attr('transform', d => `translate(${d.x},${d.y})`);
+        });
+        sim2d.alpha(0.55).restart();
+      }
+
+      function initMap2D() {
+        if (map2dBuilt) {
+          refreshMap2D(activeUid);
+          return;
+        }
+        map2dBuilt = true;
+        const w = map2dEl.clientWidth || 720;
+        const h = map2dEl.clientHeight || 600;
+        const svg2 = d3.select(map2dEl).append('svg')
+          .attr('width', '100%').attr('height', '100%')
+          .style('cursor', 'grab');
+        const gZ = svg2.append('g');
+        svg2.call(d3.zoom().scaleExtent([0.2, 4]).on('zoom', e => gZ.attr('transform', e.transform)));
+        gLinks2d = gZ.append('g');
+        gNodes2d = gZ.append('g');
+        sim2d = d3.forceSimulation([])
+          .force('link', d3.forceLink([]).id(d => d.id).distance(d => d.kind === 'call' ? 95 : 64))
+          .force('charge', d3.forceManyBody().strength(-220))
+          .force('center', d3.forceCenter(w / 2, h / 2))
+          .force('collide', d3.forceCollide(28));
+        refreshMap2D(activeUid);
+      }
+
+      document.getElementById('map-toggle-all').addEventListener('click', () => {
+        mapShowAll = !mapShowAll;
+        syncMapControls();
+        if (currentView === 'map2d') refreshMap2D(activeUid);
+      });
+
+      document.getElementById('map-reset').addEventListener('click', () => {
+        mapShowAll = false;
+        mapExpanded.clear();
+        mapExpanded.add(root.uid);
+        activeUid = root.uid;
+        syncMapControls();
+        updateStoryPanel(rawRoot);
+        if (currentView === 'map2d') refreshMap2D(root.uid);
+      });
+
+      document.querySelectorAll('.view-tab').forEach(tab => {
+        tab.addEventListener('click', function () {
+          document.querySelectorAll('.view-tab').forEach(t => t.classList.remove('active'));
+          this.classList.add('active');
+          currentView = this.dataset.view;
+          container.style.display = currentView === 'tree' ? 'block' : 'none';
+          map2dEl.style.display = currentView === 'map2d' ? 'block' : 'none';
+          syncMapControls();
+          if (currentView === 'map2d') initMap2D();
+        });
+      });
+
+      function highlightCode(raw) {
+        const tokenRe = /(#.*$|\/\/.*$)|("(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*'|`(?:[^`\\]|\\.)*`)|\b(def|class|return|if|elif|else|for|while|in|import|from|as|try|except|with|None|True|False|and|or|not|export|type|interface|function|const|let|var|async|await|boolean|string|number|unknown|void|undefined|null|true|false|new|throw|catch|of)\b|\b(\d+)\b/g;
+        return raw.split('\n').map(line => {
+          const m = line.match(/^(\s*\d+\s*\|)(.*)$/);
+          const prefix = m ? `<span style="color:#64748b;">${esc(m[1])}</span>` : '';
+          const code = m ? m[2] : line;
+          const highlighted = esc(code).replace(tokenRe, (full, cmt, str, kw, num) => {
+            if (cmt) return `<span style="color:#64748b;font-style:italic;">${cmt}</span>`;
+            if (str) return `<span style="color:#98c379;">${str}</span>`;
+            if (kw) return `<span style="color:#c678dd;font-weight:600;">${kw}</span>`;
+            if (num) return `<span style="color:#d19a66;">${num}</span>`;
+            return full;
+          });
+          return prefix + highlighted;
+        }).join('\n');
+      }
+
+      function renderBreadcrumbs(data) {
+        const bar = document.getElementById('breadcrumb-bar');
+        const hNode = data && data._uid ? nodeByUid.get(data._uid) : null;
+        if (!hNode || hNode.level === 'PROJECT' || hNode.depth === 0) {
+          bar.style.display = 'none';
+          bar.innerHTML = '';
+          return;
+        }
+        const trail = hNode.ancestors().reverse();
+        bar.style.display = 'flex';
+        bar.innerHTML = '';
+        trail.forEach((step, idx) => {
+          if (idx > 0) {
+            const sep = document.createElement('span');
+            sep.textContent = '›';
+            bar.appendChild(sep);
+          }
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = 'crumb-btn';
+          btn.textContent = step.data.title || step.data.level;
+          btn.title = step.data.title || '';
+          btn.addEventListener('click', () => selectNodeByUid(step.uid, true));
+          bar.appendChild(btn);
+        });
+      }
+
+      function renderChildrenButtons(items, labelText, emptyHidden = true) {
+        const childrenCard = document.getElementById('children-card');
+        const childrenList = document.getElementById('children-list');
+        document.getElementById('children-label').textContent = labelText;
+        childrenCard.style.display = (items.length || !emptyHidden) ? 'block' : 'none';
+        childrenList.innerHTML = '';
+        items.forEach(item => {
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.style.cssText = 'text-align:left;padding:10px 12px;border:1px solid #e2e8f0;border-radius:8px;background:#f8fafc;cursor:pointer;display:flex;align-items:flex-start;gap:10px;';
+          const pill = document.createElement('span');
+          pill.textContent = item.file_path ? item.file_path : (item.level || '');
+          pill.style.cssText = `flex-shrink:0;font-size:10px;font-weight:700;padding:2px 7px;border-radius:999px;color:#fff;background:${levelColors[item.level] || '#3182ce'};margin-top:2px;`;
+          const textWrap = document.createElement('div');
+          const t = document.createElement('div');
+          const mark = item._uid && masteryState[item._uid] ? masteryEmoji[masteryState[item._uid]] + ' ' : '';
+          t.textContent = `${mark}${item.title || ''} (${item.loc || 0} lines)`;
+          t.style.cssText = 'font-size:13px;font-weight:700;color:#0f172a;margin-bottom:2px;';
+          const d = document.createElement('div');
+          d.textContent = item.plain_explanation || '';
+          d.style.cssText = 'font-size:12px;color:#475569;line-height:1.45;';
+          textWrap.appendChild(t);
+          textWrap.appendChild(d);
+          btn.appendChild(pill);
+          btn.appendChild(textWrap);
+          btn.addEventListener('click', () => item._uid ? selectNodeByUid(item._uid, true) : updateStoryPanel(item));
+          childrenList.appendChild(btn);
+        });
+      }
+
+      function updateStoryPanel(data) {
+        if (!data) return;
+        currentData = data;
+        const badge = document.getElementById('node-badge');
+        badge.textContent = data.level || 'NODE';
+        badge.style.background = levelColors[data.level] || '#3182ce';
+        document.getElementById('node-loc').textContent = `${data.loc || 0} lines`;
+        document.getElementById('node-title').textContent = data.title || '';
+        document.getElementById('node-desc').textContent = data.plain_explanation || 'No explanation available.';
+
+        renderBreadcrumbs(data);
+        const masteryBar = document.getElementById('node-mastery-bar');
+        masteryBar.style.display = data.level === 'PROJECT' || !data._uid ? 'none' : 'inline-flex';
+        refreshMasteryUI();
+
+        const walkCard = document.getElementById('walkthrough-card');
+        const codeCard = document.getElementById('code-card');
+        const fileEl = document.getElementById('code-file');
+        const codeEl = document.getElementById('code-box');
+        const breakdownEl = document.getElementById('line-breakdown');
+
+        if (data.extracted_code) {
+          document.getElementById('children-card').style.display = 'none';
+          codeCard.style.display = 'block';
+          fileEl.textContent = data.file_path ? `${data.file_path}  (${data.symbol_name || ''}) — ${data.loc || 0} lines` : `${data.loc || 0} lines`;
+          codeEl.innerHTML = highlightCode(data.extracted_code);
+
+          if (Array.isArray(data.line_explanations) && data.line_explanations.length > 0) {
+            const rawLines = data.extracted_code.split('\n');
+            const byNum = {};
+            rawLines.forEach(l => {
+              const m = l.match(/^\s*(\d+)\s*\|/);
+              if (m) byNum[parseInt(m[1], 10)] = l;
+            });
+            breakdownEl.innerHTML = `<div class="section-label" style="margin-bottom:10px;">Line-by-Line Explanation</div>` + data.line_explanations.map(item => {
+              const parts = String(item.lines).split('-').map(n => parseInt(n.trim(), 10));
+              const start = parts[0], end = parts[1] || parts[0];
+              const snippet = [];
+              for (let i = start; i <= end; i++) {
+                if (byNum[i]) snippet.push(byNum[i]);
+              }
+              const codeHtml = highlightCode(snippet.length ? snippet.join('\n') : `// Lines ${item.lines}`);
+              return `<div style="margin-bottom:12px;border:1px solid #e2e8f0;border-radius:8px;overflow:hidden;"><pre style="margin:0;padding:10px 14px;background:#0f172a;color:#e2e8f0;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:12px;overflow-x:auto;">${codeHtml}</pre><div style="padding:10px 14px;background:#f8fafc;color:#334155;font-size:13px;line-height:1.5;border-top:1px solid #e2e8f0;">${esc(item.explanation || '')}</div></div>`;
+            }).join('');
+            walkCard.style.display = 'none';
+          } else {
+            breakdownEl.innerHTML = '';
+            if (data.line_by_line_story) {
+              walkCard.style.display = 'block';
+              document.getElementById('node-walkthrough').textContent = data.line_by_line_story;
+            } else {
+              walkCard.style.display = 'none';
+            }
+          }
+        } else {
+          codeCard.style.display = 'none';
+          walkCard.style.display = 'none';
+          breakdownEl.innerHTML = '';
+          const kids = data.children || [];
+          renderChildrenButtons(kids, data.level === 'PROJECT' ? 'Core Needs in This Project' : 'Next Level Inside This Branch');
+        }
+      }
+
+      document.querySelectorAll('#node-mastery-bar .mastery-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          if (!currentData || !currentData._uid) return;
+          const status = btn.dataset.status;
+          if (masteryState[currentData._uid] === status) {
+            delete masteryState[currentData._uid];
+          } else {
+            masteryState[currentData._uid] = status;
+          }
+          saveMastery();
+          refreshMasteryUI();
+        });
+      });
+
+      document.querySelectorAll('#mastery-summary .m-chip').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const st = btn.dataset.mastery;
+          const items = allHNodes.filter(h => masteryState[h.uid] === st).map(h => h.data);
+          currentData = null;
+          document.getElementById('breadcrumb-bar').style.display = 'none';
+          document.getElementById('node-mastery-bar').style.display = 'none';
+          document.getElementById('node-badge').textContent = st.toUpperCase();
+          document.getElementById('node-badge').style.background = '#0f172a';
+          document.getElementById('node-loc').textContent = `${items.length} nodes`;
+          document.getElementById('node-title').textContent = `${masteryEmoji[st]} Marked "${st}" (${items.length})`;
+          document.getElementById('node-desc').textContent = items.length ? 'Click any node below to jump straight to it.' : 'No nodes tagged with this status yet.';
+          document.getElementById('code-card').style.display = 'none';
+          document.getElementById('walkthrough-card').style.display = 'none';
+          document.getElementById('line-breakdown').innerHTML = '';
+          renderChildrenButtons(items, `Review ${st} items`, true);
+        });
+      });
+
+      const searchInput = document.getElementById('node-search');
+      const searchBox = document.getElementById('search-results');
+      function runSearch() {
+        const q = searchInput.value.trim().toLowerCase();
+        if (!q) {
+          searchBox.style.display = 'none';
+          searchBox.innerHTML = '';
+          return;
+        }
+        const matches = allHNodes.filter(h => {
+          const d = h.data;
+          return (
+            (d.title || '').toLowerCase().includes(q) ||
+            (d.symbol_name || '').toLowerCase().includes(q) ||
+            (d.file_path || '').toLowerCase().includes(q) ||
+            (d.plain_explanation || '').toLowerCase().includes(q)
+          );
+        }).slice(0, 14);
+        searchBox.style.display = 'block';
+        searchBox.innerHTML = '';
+        if (!matches.length) {
+          searchBox.innerHTML = '<div style="padding:10px;font-size:12px;color:#64748b;">No matching nodes</div>';
+          return;
+        }
+        matches.forEach(h => {
+          const item = document.createElement('button');
+          item.type = 'button';
+          item.className = 'search-item';
+          const color = levelColors[h.data.level] || '#3182ce';
+          item.innerHTML = `<div style="display:flex;align-items:center;gap:6px;"><span style="font-size:9px;font-weight:700;padding:1px 5px;border-radius:999px;color:#fff;background:${color};">${esc(h.data.level)}</span><span style="font-size:12px;font-weight:700;color:#0f172a;">${esc(h.data.title)}</span></div>${h.data.file_path ? `<div style="font-size:10.5px;color:#7c3aed;">${esc(h.data.file_path)} · ${esc(h.data.symbol_name || '')}</div>` : ''}`;
+          item.addEventListener('click', () => {
+            searchBox.style.display = 'none';
+            selectNodeByUid(h.uid, true);
+          });
+          searchBox.appendChild(item);
+        });
+      }
+      searchInput.addEventListener('input', runSearch);
+      searchInput.addEventListener('keydown', e => {
+        if (e.key === 'Enter') {
+          const first = searchBox.querySelector('.search-item');
+          if (first) first.click();
+        }
+      });
+      document.addEventListener('click', e => {
+        if (!e.target.closest('.search-wrap')) searchBox.style.display = 'none';
+      });
+
+      function collectByLevel(node, targetLevel, acc = []) {
+        if (node.level === targetLevel) acc.push(node);
+        for (const c of (node.children || [])) collectByLevel(c, targetLevel, acc);
+        return acc;
+      }
+
+      const levelDescriptions = {
+        NEED: 'The core human jobs this project must do.',
+        HOW: 'The high-level strategies and analogies used to fulfill each need.',
+        STEP: 'The concrete step-by-step actions that implement each strategy.',
+        CODE: 'Every function, class, and configuration block across the codebase.'
+      };
+
+      function showLevelOverview(level) {
+        if (level === 'all') {
+          updateStoryPanel(rawRoot);
+          return;
+        }
+        const items = collectByLevel(rawRoot, level);
+        currentData = null;
+        document.getElementById('breadcrumb-bar').style.display = 'none';
+        document.getElementById('node-mastery-bar').style.display = 'none';
+        const badge = document.getElementById('node-badge');
+        badge.textContent = level;
+        badge.style.background = levelColors[level] || '#3182ce';
+        document.getElementById('node-title').textContent = `All ${level} Nodes (${items.length})`;
+        document.getElementById('node-loc').textContent = `${items.reduce((s, x) => s + (x.loc || 0), 0)} lines`;
+        document.getElementById('node-desc').textContent = levelDescriptions[level] || '';
+        document.getElementById('code-card').style.display = 'none';
+        document.getElementById('walkthrough-card').style.display = 'none';
+        document.getElementById('line-breakdown').innerHTML = '';
+        renderChildrenButtons(items, `Select a ${level} item to inspect`, true);
+      }
+
+      const depthByLevel = { all: 4, NEED: 1, HOW: 2, STEP: 3, CODE: 4 };
+      document.querySelectorAll('.controls .btn').forEach(btn => {
+        btn.addEventListener('click', function () {
+          document.querySelectorAll('.controls .btn').forEach(b => b.classList.remove('active'));
+          this.classList.add('active');
+          const level = this.dataset.level;
+          const depth = depthByLevel[level] ?? 4;
+          renderTree(depth);
+          showLevelOverview(level);
+          mapShowAll = depth >= 4;
+          mapExpanded.clear();
+          allHNodes.forEach(h => { if (h.depth < depth) mapExpanded.add(h.uid); });
+          syncMapControls();
+          if (currentView === 'map2d') refreshMap2D(activeUid);
+        });
+      });
+
+      updateStoryPanel(rawRoot);
+    });
+  </script>
+</body>
+
+</html>
